@@ -46,7 +46,11 @@ function compressImageToDataUrl(file: File): Promise<string> {
           return
         }
         ctx.drawImage(img, 0, 0, width, height)
-        resolve(canvas.toDataURL('image/jpeg', 0.72))
+        let dataUrl = canvas.toDataURL('image/jpeg', 0.72)
+        if (dataUrl.length > 58000) {
+          dataUrl = canvas.toDataURL('image/jpeg', 0.5)
+        }
+        resolve(dataUrl)
       }
       img.onerror = () => reject(new Error('Imagen inválida'))
       img.src = String(reader.result)
@@ -105,6 +109,8 @@ export const PropuestaStep = forwardRef<StepHandle, PropuestaStepProps>(
         setValue(`portafolio.${index}.imagen`, dataUrl, { shouldDirty: true })
       } catch {
         toast.error('No se pudo procesar la imagen seleccionada')
+      } finally {
+        event.target.value = ''
       }
     }
 

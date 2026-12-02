@@ -132,6 +132,7 @@ export const IngresosStep = forwardRef<StepHandle, IngresosStepProps>(
                         <NumberInput
                           value={field.value ?? 0}
                           onChange={field.onChange}
+                          allowDecimals={false}
                         />
                       )}
                     />

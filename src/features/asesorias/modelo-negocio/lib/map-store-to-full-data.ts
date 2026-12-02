@@ -73,6 +73,7 @@ export function mapStoreToFullData(
     contexto: {
       antecedentes: formData.antecedentes.antecedentes,
       justificacion: formData.justificacion.justificacion,
+      impacto: formData.justificacion.impacto ?? '',
       objetivo_general: formData.objetivos.objetivoGeneral,
     },
     objetivosEspecificos: formData.objetivos.objetivosEspecificos.filter(
@@ -93,14 +94,19 @@ export function mapStoreToFullData(
     propuestaValor: formData.propuesta.propuestaValor,
     propuestaProductos: formData.propuesta.portafolio
       .filter((p) => p.trim() !== '')
-      .map((p) => ({ producto: p, descripcion: '', precio: 0 })),
+      .map((p, index) => ({
+        producto: p,
+        descripcion: '',
+        precio: 0,
+        imagen: formData.propuesta.portafolioImagenes?.[index] ?? null,
+      })),
     fuenteIngreso: formData.ingresos.ingresosTexto || null,
     portafolioProductos: formData.ingresos.productos
       .filter((p) => p.producto.trim() !== '')
       .map((p) => ({
         producto: p.producto,
         precio: Number(p.precio) || 0,
-        peso: null,
+        peso: p.peso ?? null,
       })),
     recursosActividades: {
       recursosFinancieros: formData.recursos.recursosFinancieros,

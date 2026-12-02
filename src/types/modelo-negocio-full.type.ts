@@ -51,6 +51,7 @@ export interface IntroduccionFullData {
 export interface ContextoFullData {
   antecedentes: string
   justificacion: string
+  impacto?: string
   objetivo_general: string
 }
 
@@ -58,6 +59,12 @@ export interface CanvasFullData {
   segmentos: string
   canales: string
   relacion_clientes: string
+  bloques?: {
+    id_bloque: number
+    codigo: string
+    titulo: string
+    contenido: string
+  }[]
 }
 
 export interface FodaFullData {
@@ -71,6 +78,7 @@ export interface PropuestaProductoFullData {
   producto: string
   descripcion: string
   precio: number
+  imagen?: string | null
 }
 
 export interface PortafolioProductoFullData {

@@ -224,7 +224,7 @@ export const modeloNegocioService = {
     ),
 
   createPropuestaProducto: (
-    data: Omit<PropuestaProductoDTO, 'id'>,
+    data: FormData | Omit<PropuestaProductoDTO, 'id'>,
     token?: string
   ) =>
     api.post<{ msg: string; propuesta_producto: PropuestaProductoDTO }>(
