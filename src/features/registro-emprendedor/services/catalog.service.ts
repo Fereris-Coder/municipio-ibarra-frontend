@@ -3,6 +3,7 @@ import type {
   CatalogoItem,
   CatalogoItemConOrden,
   CatalogoResponse,
+  EstadoEmprendedorItem,
   RangoEdadItem,
   TemaAsistenciaItem,
 } from '@/types/catalog.type'
@@ -198,7 +199,7 @@ export const catalogService = {
   },
 
   getEntrepreneurStatuses: async (token?: string) => {
-    const res = await api.get<CatalogoResponse<CatalogoItem>>(
+    const res = await api.get<CatalogoResponse<EstadoEmprendedorItem>>(
       '/catestadoemprendedor',
       { token }
     )

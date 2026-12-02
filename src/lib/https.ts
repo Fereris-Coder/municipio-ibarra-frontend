@@ -36,10 +36,14 @@ const httpClient = async <T>(
     silent = false,
   } = options
 
-  const isFormatData = body instanceof FormData
+  const isFormData = body instanceof FormData
 
-  const finalHeaders = isFormatData
-    ? headers
+  const finalHeaders: Record<string, string> = isFormData
+    ? {
+        ...headers,
+        Accept: 'application/json',
+        ...(token ? { 'token-vinculacion': token } : {}),
+      }
     : {
         ...headers,
         'Content-Type': 'application/json',
@@ -50,7 +54,7 @@ const httpClient = async <T>(
     method,
     headers: finalHeaders,
     body:
-      method === 'GET' ? undefined : isFormatData ? body : JSON.stringify(body),
+      method === 'GET' ? undefined : isFormData ? body : JSON.stringify(body),
     cache,
     next: tags.length > 0 ? { tags } : undefined,
   })

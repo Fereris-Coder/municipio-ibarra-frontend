@@ -13,6 +13,12 @@ export interface CatalogoItemConOrden extends CatalogoItem {
   orden: number
 }
 
+// Catálogo de estados de emprendedor / formulario de referencia
+export interface EstadoEmprendedorItem extends CatalogoItemConOrden {
+  codigo: string
+  es_terminal: boolean | number
+}
+
 // Caso especial: cat_rango_edad
 export interface RangoEdadItem {
   id: number
