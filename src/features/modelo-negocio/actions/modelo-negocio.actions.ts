@@ -12,8 +12,13 @@ import type {
   CostoFijoDTO,
   InversionInicialDTO,
   FodaDTO,
+  CanvasDTO,
 } from '../types/modelo-negocio-api.types'
 import type { ModeloNegocioState } from '@/features/asesorias/modelo-negocio/types/wizard-form.type'
+import {
+  deriveCanvas,
+  type CanvasBlockId,
+} from '@/features/asesorias/modelo-negocio/utils/canvas-selector'
 
 // ── Simple upsert steps (1:1 tables) ──────────────────────────────
 
@@ -39,7 +44,7 @@ const SIMPLE_STEP_API_MAP: Record<
     extractKey: (d) => ({
       antecedentes: d.antecedentes.antecedentes,
       justificacion: d.justificacion.justificacion,
-      impacto: '',
+      impacto: d.justificacion.impacto ?? '',
       objetivo_general: d.objetivos.objetivoGeneral,
     }),
   },
@@ -48,7 +53,7 @@ const SIMPLE_STEP_API_MAP: Record<
     extractKey: (d) => ({
       antecedentes: d.antecedentes.antecedentes,
       justificacion: d.justificacion.justificacion,
-      impacto: '',
+      impacto: d.justificacion.impacto ?? '',
       objetivo_general: d.objetivos.objetivoGeneral,
     }),
   },
@@ -57,7 +62,7 @@ const SIMPLE_STEP_API_MAP: Record<
     extractKey: (d) => ({
       antecedentes: d.antecedentes.antecedentes,
       justificacion: d.justificacion.justificacion,
-      impacto: '',
+      impacto: d.justificacion.impacto ?? '',
       objetivo_general: d.objetivos.objetivoGeneral,
     }),
   },
@@ -201,6 +206,7 @@ async function savePortafolio(
 
   // Create new products
   const productos = formData.propuesta.portafolio
+  const imagenes = formData.propuesta.portafolioImagenes ?? []
   for (let i = 0; i < productos.length; i++) {
     const nombre = productos[i]
     if (nombre.trim()) {
@@ -210,7 +216,7 @@ async function savePortafolio(
             codigo_producto: `PROD-${modeloId}-${i + 1}`,
             id_propuesta: idPropuesta,
             nombre: nombre,
-            imagen: null,
+            imagen: imagenes[i] ?? null,
           },
           token
         )
@@ -268,12 +274,24 @@ async function saveIngresos(
           codigo_producto: prod.producto,
           orden: i + 1,
           precio: prod.precio,
-          peso: 0,
+          peso: Number(prod.peso) || 0,
         },
         token
       )
     }
   }
+}
+
+const CANVAS_BLOCK_ID_MAP: Record<CanvasBlockId, number> = {
+  socios: 1,
+  actividades: 2,
+  recursos: 3,
+  propuesta: 4,
+  relacion: 5,
+  canales: 6,
+  segmentos: 7,
+  costos: 8,
+  ingresos: 9,
 }
 
 async function saveAnexos(
@@ -297,6 +315,26 @@ async function saveAnexos(
   for (const c of cuadrantes) {
     if (c.contenido.trim()) {
       await modeloNegocioService.saveFoda(modeloId, c, token)
+    }
+  }
+
+  // Persistir los 9 bloques del Modelo Canvas en mn_canvas
+  const existingCanvas = await modeloNegocioService
+    .getCanvas(modeloId, token)
+    .catch(() => ({ ok: false, data: [] as CanvasDTO[] }))
+  for (const item of existingCanvas?.data ?? []) {
+    await modeloNegocioService.deleteCanvas(item.id, token).catch(() => {})
+  }
+
+  const canvasBlocks = deriveCanvas(formData)
+  for (const bloque of canvasBlocks) {
+    const idBloque = CANVAS_BLOCK_ID_MAP[bloque.id]
+    if (idBloque && bloque.contenido.trim()) {
+      await modeloNegocioService.saveCanvas(
+        modeloId,
+        { id_bloque: idBloque, contenido: bloque.contenido },
+        token
+      )
     }
   }
 }

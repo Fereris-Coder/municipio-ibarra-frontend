@@ -9,6 +9,7 @@ export interface AntecedentesForm {
 
 export interface JustificacionForm {
   justificacion: string
+  impacto: string
 }
 
 export interface ObjetivosForm {

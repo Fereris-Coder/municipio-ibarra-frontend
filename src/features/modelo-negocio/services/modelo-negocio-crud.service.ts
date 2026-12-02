@@ -366,13 +366,19 @@ export const modeloNegocioService = {
 
   saveCanvas: (
     idModelo: number,
-    data: Omit<CanvasDTO, 'id'>[],
+    data: { id_bloque: number; contenido: string },
     token?: string
   ) =>
-    api.post<{ msg: string }>(`/sime/mncanvas/${idModelo}`, {
-      body: { canvas: data },
-      token,
-    }),
+    api.post<{ msg: string; data: CanvasDTO }>(
+      `/sime/mncanvas/modelo/${idModelo}`,
+      {
+        body: data,
+        token,
+      }
+    ),
+
+  deleteCanvas: (id: number, token?: string) =>
+    api.delete<{ msg: string }>(`/sime/mncanvas/${id}`, { token }),
 
   // ── Progress ──────────────────────────────────────────────────
 

@@ -1,6 +1,7 @@
 export interface PropuestaForm {
   propuestaValor: string
   portafolio: string[]
+  portafolioImagenes?: (string | null)[]
 }
 
 export interface SegmentosForm {
@@ -19,6 +20,7 @@ export interface ProductoPrecio {
   producto: string
   descripcion: string
   precio: number
+  peso?: number
 }
 
 export interface IngresosForm {

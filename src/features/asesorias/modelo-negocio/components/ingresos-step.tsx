@@ -44,7 +44,6 @@ export const IngresosStep = forwardRef<StepHandle, IngresosStepProps>(
     const ingresos = useModeloNegocioWizardStore(
       (state) => state.formData.ingresos
     )
-    console.log({ ingresos })
     const { control, handleSubmit, getValues } = useForm<IngresosForm>({
       defaultValues: ingresos,
       values: ingresos,
@@ -93,12 +92,13 @@ export const IngresosStep = forwardRef<StepHandle, IngresosStepProps>(
         />
 
         <Field>
-          <FieldLabel>Productos y precios</FieldLabel>
+          <FieldLabel>Productos, precios y peso (gramos)</FieldLabel>
           <Table>
             <TableHeader>
               <TableRow>
                 <TableHead className="w-1/2">Producto</TableHead>
-                <TableHead className="w-32">Precio</TableHead>
+                <TableHead className="w-32">Precio ($)</TableHead>
+                <TableHead className="w-32">Peso (g)</TableHead>
                 <TableHead className="w-10" />
               </TableRow>
             </TableHeader>
@@ -125,6 +125,18 @@ export const IngresosStep = forwardRef<StepHandle, IngresosStepProps>(
                     />
                   </TableCell>
                   <TableCell>
+                    <Controller
+                      name={`productos.${index}.peso`}
+                      control={control}
+                      render={({ field }) => (
+                        <NumberInput
+                          value={field.value ?? 0}
+                          onChange={field.onChange}
+                        />
+                      )}
+                    />
+                  </TableCell>
+                  <TableCell>
                     <Button
                       type="button"
                       variant="outline"
@@ -141,7 +153,9 @@ export const IngresosStep = forwardRef<StepHandle, IngresosStepProps>(
           <Button
             type="button"
             variant="outline"
-            onClick={() => append({ producto: '', descripcion: '', precio: 0 })}
+            onClick={() =>
+              append({ producto: '', descripcion: '', precio: 0, peso: 0 })
+            }
           >
             + Agregar producto
           </Button>

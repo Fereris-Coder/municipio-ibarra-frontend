@@ -6,6 +6,7 @@ import {
 } from '@/features/auth/services/session.service'
 import { entrepreneurService } from '@/features/registro-emprendedor/services/entrepreneur.service'
 import { entrepeneurFormService } from '@/features/registro-emprendedor/services/entrepreneur-form.service'
+import { catalogService } from '@/features/registro-emprendedor/services/catalog.service'
 import { ModeloNegocioListado } from '@/features/asesorias/modelo-negocio/components/modelo-negocio-listado'
 import { ModeloNegocioWizard } from '@/features/asesorias/modelo-negocio/components/modelo-negocio-wizard'
 import { fichaContextoService } from '@/features/asesorias/modelo-negocio/services/ficha-contexto.service'
@@ -143,7 +144,7 @@ export default async function ModeloNegocioPage({
 
   if (!contexto) {
     try {
-      const [modelosRes, entrepreneursRes, formulariosRes] =
+      const [modelosRes, entrepreneursRes, formulariosRes, estadosRes] =
         await withSessionRedirect(() =>
           Promise.all([
             modeloNegocioService.list(
@@ -156,6 +157,9 @@ export default async function ModeloNegocioPage({
               LIMIT_EMPRENDIMIENTOS,
               session.token
             ),
+            catalogService
+              .getEntrepreneurStatuses(session.token)
+              .catch(() => ({ total: 0, data: [] })),
           ])
         )
 
@@ -167,11 +171,16 @@ export default async function ModeloNegocioPage({
         ])
       )
 
+      const approvedStatus = (estadosRes.data ?? []).find((estado) =>
+        /aprob|valid|habilit/i.test(estado.descripcion)
+      )
+      const approvedStatusId = approvedStatus?.id ?? 3
+
       emprendimientos = (formulariosRes.formularios_referencia_general ?? [])
         .filter(
           (formulario) =>
             formulario.tiene_emprendimiento &&
-            formulario.id_estado_emprendedor === 3
+            formulario.id_estado_emprendedor === approvedStatusId
         )
         .map((formulario) => {
           const emprendedor = entrepreneursById.get(formulario.id_emprendedor)

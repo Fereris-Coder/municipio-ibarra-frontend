@@ -63,6 +63,7 @@ function mapServerSectionsToFormData(
     id: number
     nombre: string
     codigo_producto: string
+    imagen?: string | null
   }> | null
   const cc = sections.clientesCanales as {
     segmentos: string
@@ -142,6 +143,7 @@ function mapServerSectionsToFormData(
     },
     justificacion: {
       justificacion: ctx?.justificacion ?? '',
+      impacto: ctx?.impacto ?? '',
     },
     objetivos: {
       objetivoGeneral: ctx?.objetivo_general ?? '',
@@ -152,6 +154,9 @@ function mapServerSectionsToFormData(
     propuesta: {
       propuestaValor: propuesta?.propuesta_valor ?? '',
       portafolio: propProductos ? propProductos.map((p) => p.nombre) : [],
+      portafolioImagenes: propProductos
+        ? propProductos.map((p) => p.imagen ?? null)
+        : [],
     },
     segmentos: {
       segmentos: cc?.segmentos ?? '',
@@ -171,6 +176,7 @@ function mapServerSectionsToFormData(
             producto: p.codigo_producto ?? '',
             descripcion: '',
             precio: p.precio,
+            peso: p.peso ?? 0,
           })) ?? [],
     },
     recursos: {

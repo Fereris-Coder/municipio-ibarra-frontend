@@ -196,4 +196,12 @@ export const catalogService = {
       await api.get<CatalogoResponse<TemaAsistenciaItem>>('/cattemaasistencia')
     return normalizeResponse(res)
   },
+
+  getEntrepreneurStatuses: async (token?: string) => {
+    const res = await api.get<CatalogoResponse<CatalogoItem>>(
+      '/catestadoemprendedor',
+      { token }
+    )
+    return normalizeResponse(res)
+  },
 }
