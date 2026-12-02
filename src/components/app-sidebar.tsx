@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation'
 import {
   Briefcase,
   ClipboardList,
+  FileSpreadsheet,
   FileText,
   LayoutDashboard,
   Megaphone,
@@ -27,6 +28,7 @@ import {
   SidebarRail,
 } from '@/components/ui/sidebar'
 import { logoutAction } from '@/features/auth/actions/auth.actions'
+import { canAccessRoute } from '@/features/auth/permissions'
 import type { AuthUser } from '@/features/auth/types/auth.type'
 
 const NAV_ITEMS = [
@@ -64,6 +66,11 @@ const NAV_ITEMS = [
         icon: Briefcase,
       },
       {
+        title: 'Plan de negocios',
+        url: '/asesorias/plan-negocios',
+        icon: FileSpreadsheet,
+      },
+      {
         title: 'Modelo de marketing',
         url: '/asesorias/modelo-marketing',
         icon: Megaphone,
@@ -78,7 +85,11 @@ interface AppSidebarProps {
 
 export function AppSidebar({ user }: AppSidebarProps) {
   const pathname = usePathname()
-  const isAdmin = user?.rol?.codigo === 'ADMIN'
+  const visibleGroups = NAV_ITEMS.map((group) => ({
+    ...group,
+    items: group.items.filter((item) => canAccessRoute(user, item.url)),
+  })).filter((group) => group.items.length > 0)
+
   return (
     <Sidebar collapsible="icon">
       <SidebarHeader>
@@ -109,27 +120,28 @@ export function AppSidebar({ user }: AppSidebarProps) {
       </SidebarHeader>
 
       <SidebarContent>
-        {NAV_ITEMS.map((group) => (
+        {visibleGroups.map((group) => (
           <SidebarGroup key={group.label}>
             <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
             <SidebarGroupContent>
               <SidebarMenu>
-                {group.items
-                  .filter((item) => item.url !== '/usuarios' || isAdmin)
-                  .map((item) => (
-                    <SidebarMenuItem key={item.title} className="mt-1">
-                      <SidebarMenuButton
-                        asChild
-                        isActive={pathname === item.url}
-                        tooltip={item.title}
-                      >
-                        <Link href={item.url}>
-                          <item.icon />
-                          <span>{item.title}</span>
-                        </Link>
-                      </SidebarMenuButton>
-                    </SidebarMenuItem>
-                  ))}
+                {group.items.map((item) => (
+                  <SidebarMenuItem key={item.title} className="mt-1">
+                    <SidebarMenuButton
+                      asChild
+                      isActive={
+                        pathname === item.url ||
+                        pathname.startsWith(`${item.url}/`)
+                      }
+                      tooltip={item.title}
+                    >
+                      <Link href={item.url}>
+                        <item.icon />
+                        <span>{item.title}</span>
+                      </Link>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                ))}
               </SidebarMenu>
             </SidebarGroupContent>
           </SidebarGroup>
@@ -141,10 +153,15 @@ export function AppSidebar({ user }: AppSidebarProps) {
           <SidebarMenu>
             <SidebarMenuItem
               className="px-2 text-xs text-muted-foreground truncate"
-              title={`Sesión: ${user.nombres}`}
+              title={`Sesión: ${user.nombres}${user.rol ? ` (${user.rol.nombre})` : ''}`}
             >
               Sesión: {user.nombres}
             </SidebarMenuItem>
+            {user.rol && (
+              <SidebarMenuItem className="px-2 text-[11px] font-medium text-primary/80 truncate">
+                Rol: {user.rol.nombre}
+              </SidebarMenuItem>
+            )}
             <SidebarMenuItem>
               <form action={logoutAction}>
                 <SidebarMenuButton type="submit" tooltip="Cerrar sesión">

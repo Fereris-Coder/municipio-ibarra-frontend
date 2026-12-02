@@ -1,5 +1,6 @@
 'use server'
 
+import { canWriteRecords } from '@/features/auth/permissions'
 import { requireSession } from '@/features/auth/services/session.service'
 import { entrepeneurFormService } from '@/features/registro-emprendedor/services/entrepreneur-form.service'
 import {
@@ -13,6 +14,9 @@ export async function createEmprendimientoAction(
   state: RegistroEmprendedorState
 ) {
   const session = await requireSession()
+  if (!canWriteRecords(session.usuario)) {
+    throw new Error('No tienes permisos para registrar emprendimientos.')
+  }
   const token = session.token
   const today = new Date().toISOString().split('T')[0]
 

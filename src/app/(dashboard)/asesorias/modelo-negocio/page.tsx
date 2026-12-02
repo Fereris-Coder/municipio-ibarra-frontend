@@ -1,7 +1,8 @@
 import { unstable_rethrow } from 'next/navigation'
+import { ApiError } from '@/lib/https'
 import { SidebarTrigger } from '@/components/ui/sidebar'
 import {
-  requireSession,
+  requireRouteAccess,
   withSessionRedirect,
 } from '@/features/auth/services/session.service'
 import { entrepreneurService } from '@/features/registro-emprendedor/services/entrepreneur.service'
@@ -29,7 +30,7 @@ export default async function ModeloNegocioPage({
   searchParams,
 }: ModeloNegocioPageProps) {
   const { id, formularioRef } = await searchParams
-  const session = await requireSession()
+  const session = await requireRouteAccess('/asesorias/modelo-negocio')
 
   // If id is provided, try to load the modelo and its context
   let modeloNegocioId: number | null = null
@@ -159,7 +160,12 @@ export default async function ModeloNegocioPage({
             ),
             catalogService
               .getEntrepreneurStatuses(session.token)
-              .catch(() => ({ total: 0, data: [] })),
+              .catch((error) => {
+                if (error instanceof ApiError && error.status === 401) {
+                  throw error
+                }
+                return { total: 0, data: [] }
+              }),
           ])
         )
 
@@ -171,16 +177,18 @@ export default async function ModeloNegocioPage({
         ])
       )
 
-      const approvedStatus = (estadosRes.data ?? []).find((estado) =>
-        /aprob|valid|habilit/i.test(estado.descripcion)
+      const approvedStatus = (estadosRes.data ?? []).find(
+        (estado) =>
+          estado.codigo?.toUpperCase() === 'APROBADO' ||
+          /aprob|valid|habilit/i.test(estado.descripcion)
       )
-      const approvedStatusId = approvedStatus?.id ?? 3
 
       emprendimientos = (formulariosRes.formularios_referencia_general ?? [])
         .filter(
           (formulario) =>
             formulario.tiene_emprendimiento &&
-            formulario.id_estado_emprendedor === approvedStatusId
+            Boolean(approvedStatus) &&
+            formulario.id_estado_emprendedor === approvedStatus?.id
         )
         .map((formulario) => {
           const emprendedor = entrepreneursById.get(formulario.id_emprendedor)
@@ -233,6 +241,7 @@ export default async function ModeloNegocioPage({
           <ModeloNegocioListado
             modelosIniciales={modelosIniciales}
             emprendimientos={emprendimientos}
+            userRole={session.usuario.rol?.codigo ?? null}
           />
         )}
       </div>

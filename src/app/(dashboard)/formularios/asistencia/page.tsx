@@ -4,7 +4,7 @@ import { entrepeneurFormService } from '@/features/registro-emprendedor/services
 import { AsistenciaTable } from '@/features/formularios/components/asistencia-table'
 import { TablePagination } from '@/features/emprendedores/components/table-pagination'
 import {
-  requireSession,
+  requireRouteAccess,
   withSessionRedirect,
 } from '@/features/auth/services/session.service'
 
@@ -19,7 +19,7 @@ export default async function AsistenciaPage({
 }: AsistenciaPageProps) {
   const { page: pageParam } = await searchParams
   const page = Number(pageParam ?? 1)
-  const session = await requireSession()
+  const session = await requireRouteAccess('/formularios/asistencia')
 
   const [formulariosRes, emprendedoresRes] = await withSessionRedirect(() =>
     Promise.all([

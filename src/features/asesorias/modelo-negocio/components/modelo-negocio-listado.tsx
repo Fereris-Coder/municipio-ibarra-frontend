@@ -41,6 +41,12 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import type { ModeloNegocioDTO } from '@/features/modelo-negocio/types/modelo-negocio-api.types'
+import type { RoleCode } from '@/features/auth/types/auth.type'
+import {
+  canApproveOrReject,
+  canDeleteRecords,
+  canWriteRecords,
+} from '@/features/auth/permissions'
 import { formatDate, toLocalDate } from '@/lib/date'
 import type { EmprendimientoOpcion } from '../types/ficha.type'
 import { SeleccionarEmprendimientoDialog } from './seleccionar-emprendimiento-dialog'
@@ -75,12 +81,17 @@ type DireccionOrden = 'asc' | 'desc'
 interface ModeloNegocioListadoProps {
   modelosIniciales: ModeloNegocioDTO[]
   emprendimientos: EmprendimientoOpcion[]
+  userRole?: RoleCode | null
 }
 
 export function ModeloNegocioListado({
   modelosIniciales,
   emprendimientos,
+  userRole,
 }: ModeloNegocioListadoProps) {
+  const allowWrite = canWriteRecords(userRole)
+  const allowApprove = canApproveOrReject(userRole)
+  const allowDelete = canDeleteRecords(userRole)
   const [modelos, setModelos] = useState(modelosIniciales)
   const [busqueda, setBusqueda] = useState('')
   const [estado, setEstado] = useState<string>('todos')
@@ -246,9 +257,11 @@ export function ModeloNegocioListado({
           </Field>
         </div>
 
-        <Button type="button" onClick={() => setDialogoAbierto(true)}>
-          + Crear nuevo modelo
-        </Button>
+        {allowWrite && (
+          <Button type="button" onClick={() => setDialogoAbierto(true)}>
+            + Crear nuevo modelo
+          </Button>
+        )}
       </div>
 
       <div className="overflow-hidden rounded-xl border bg-card shadow-sm">
@@ -311,45 +324,53 @@ export function ModeloNegocioListado({
                   </TableCell>
                   <TableCell>
                     <div className="flex items-center justify-end gap-1">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-sm"
-                        aria-label="Editar modelo"
-                        onClick={() => setModeloAEditar(modelo)}
-                      >
-                        <Pencil className="size-4 text-yellow-500" />
-                      </Button>
-                      <Button variant="outline" size="sm" asChild>
-                        <Link
-                          href={`/asesorias/modelo-negocio?id=${modelo.id}`}
+                      {allowWrite && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-sm"
+                          aria-label="Editar modelo"
+                          onClick={() => setModeloAEditar(modelo)}
                         >
-                          Continuar
-                        </Link>
-                      </Button>
+                          <Pencil className="size-4 text-yellow-500" />
+                        </Button>
+                      )}
+                      {allowWrite && (
+                        <Button variant="outline" size="sm" asChild>
+                          <Link
+                            href={`/asesorias/modelo-negocio?id=${modelo.id}`}
+                          >
+                            Continuar
+                          </Link>
+                        </Button>
+                      )}
                       {esBorrador && (
                         <>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => abrirCambioEstado(modelo, 2)}
-                          >
-                            <Send className="mr-1 size-3.5" />
-                            Enviar
-                          </Button>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon-sm"
-                            aria-label="Eliminar borrador"
-                            onClick={() => setModeloAEliminar(modelo)}
-                          >
-                            <Trash2 className="size-4 text-destructive" />
-                          </Button>
+                          {allowWrite && (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => abrirCambioEstado(modelo, 2)}
+                            >
+                              <Send className="mr-1 size-3.5" />
+                              Enviar
+                            </Button>
+                          )}
+                          {allowDelete && (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon-sm"
+                              aria-label="Eliminar borrador"
+                              onClick={() => setModeloAEliminar(modelo)}
+                            >
+                              <Trash2 className="size-4 text-destructive" />
+                            </Button>
+                          )}
                         </>
                       )}
-                      {enRevision && (
+                      {enRevision && allowApprove && (
                         <>
                           <Button
                             type="button"

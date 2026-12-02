@@ -1,8 +1,10 @@
 import { SidebarTrigger } from '@/components/ui/sidebar'
+import { requireRouteAccess } from '@/features/auth/services/session.service'
 import { ReportesView } from '@/features/reportes/components/reportes-view'
 import { REPORTS } from '@/features/reportes/config/reports.config'
 
 export default async function DashboardReportesPage() {
+  await requireRouteAccess('/reportes')
   return (
     <>
       <header className="flex h-16 shrink-0 items-center gap-2 border-b px-4 ">

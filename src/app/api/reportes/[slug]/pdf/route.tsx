@@ -1,4 +1,5 @@
 import { renderToBuffer } from '@react-pdf/renderer'
+import { canAccessRoute } from '@/features/auth/permissions'
 import { getSession } from '@/features/auth/services/session.service'
 import {
   buildReportPayload,
@@ -21,6 +22,12 @@ export async function GET(request: Request, { params }: RouteParams) {
   const session = await getSession()
   if (!session) {
     return Response.json({ msg: 'No hay una sesión activa.' }, { status: 401 })
+  }
+  if (!canAccessRoute(session.usuario, '/api/reportes')) {
+    return Response.json(
+      { msg: 'No tienes permisos para exportar este reporte.' },
+      { status: 403 }
+    )
   }
 
   const { slug } = await params

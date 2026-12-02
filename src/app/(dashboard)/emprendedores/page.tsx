@@ -5,8 +5,9 @@ import { SidebarTrigger } from '@/components/ui/sidebar'
 import { entrepreneurService } from '@/features/registro-emprendedor/services/entrepreneur.service'
 import { entrepeneurFormService } from '@/features/registro-emprendedor/services/entrepreneur-form.service'
 import { EntrepreneursTable } from '@/features/emprendedores/components/entrepreneurs-table'
+import { canWriteRecords } from '@/features/auth/permissions'
 import {
-  requireSession,
+  requireRouteAccess,
   withSessionRedirect,
 } from '@/features/auth/services/session.service'
 
@@ -15,7 +16,8 @@ const LIMIT_ALL = 1000
 const LIMIT_FORMULARIOS = 500
 
 export default async function EmprendedoresPage() {
-  const session = await requireSession()
+  const session = await requireRouteAccess('/emprendedores')
+  const canCreate = canWriteRecords(session.usuario)
 
   const [entrepreneursRes, formularsRes] = await withSessionRedirect(() =>
     Promise.all([
@@ -33,19 +35,22 @@ export default async function EmprendedoresPage() {
       <header className="flex h-16 shrink-0 items-center gap-2 border-b px-4 ">
         <SidebarTrigger className="-ml-1" />
         <h1 className="text-sm font-medium">Emprendedores</h1>
-        <div className="ml-auto">
-          <Button asChild size="sm">
-            <Link href="/registro">
-              <UserPlus className="mr-2 size-4" />
-              Nuevo Emprendedor
-            </Link>
-          </Button>
-        </div>
+        {canCreate && (
+          <div className="ml-auto">
+            <Button asChild size="sm">
+              <Link href="/registro">
+                <UserPlus className="mr-2 size-4" />
+                Nuevo Emprendedor
+              </Link>
+            </Button>
+          </div>
+        )}
       </header>
       <div className="flex flex-1 flex-col gap-4 p-4 ">
         <EntrepreneursTable
           entrepreneurs={entrepreneursRes.emprendedores}
           formularios={formularsRes.formularios_referencia_general}
+          userRole={session.usuario.rol?.codigo ?? null}
         />
       </div>
     </>

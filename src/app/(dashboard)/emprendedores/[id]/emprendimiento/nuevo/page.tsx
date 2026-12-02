@@ -1,11 +1,13 @@
 import { ArrowLeft, Building2 } from 'lucide-react'
 import Link from 'next/link'
+import { redirect } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { AddEmprendimientoWizard } from '@/features/emprendimientos/components/add-emprendimiento-wizard'
 import { catalogService } from '@/features/registro-emprendedor/services/catalog.service'
 import { entrepreneurService } from '@/features/registro-emprendedor/services/entrepreneur.service'
+import { canWriteRecords } from '@/features/auth/permissions'
 import {
-  requireSession,
+  requireRouteAccess,
   withSessionRedirect,
 } from '@/features/auth/services/session.service'
 
@@ -18,7 +20,12 @@ export default async function NewEmprendimientoPage({
 }: NewEmprendimientoPageProps) {
   const { id } = await params
   const idEmprendedor = Number(id)
-  const session = await requireSession()
+  const session = await requireRouteAccess(
+    `/emprendedores/${id}/emprendimiento/nuevo`
+  )
+  if (!canWriteRecords(session.usuario)) {
+    redirect('/emprendedores')
+  }
 
   const [entrepreneur, catalogs] = await withSessionRedirect(() =>
     Promise.all([

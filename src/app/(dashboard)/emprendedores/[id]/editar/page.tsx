@@ -1,10 +1,11 @@
-import { notFound } from 'next/navigation'
+import { notFound, redirect } from 'next/navigation'
 import { Separator } from '@/components/ui/separator'
 import { SidebarTrigger } from '@/components/ui/sidebar'
 import { EditEntrepreneurForm } from '@/features/emprendedores/components/edit-entrepreneur-form'
 import { entrepreneurService } from '@/features/registro-emprendedor/services/entrepreneur.service'
+import { canWriteRecords } from '@/features/auth/permissions'
 import {
-  requireSession,
+  requireRouteAccess,
   withSessionRedirect,
 } from '@/features/auth/services/session.service'
 
@@ -16,7 +17,10 @@ export default async function EditEntrepreneurPage({
   params,
 }: EditEntrepreneurPageProps) {
   const { id } = await params
-  const session = await requireSession()
+  const session = await requireRouteAccess(`/emprendedores/${id}/editar`)
+  if (!canWriteRecords(session.usuario)) {
+    redirect('/emprendedores')
+  }
   const entrepreneur = await withSessionRedirect(() =>
     entrepreneurService.getById(Number(id), session.token)
   )

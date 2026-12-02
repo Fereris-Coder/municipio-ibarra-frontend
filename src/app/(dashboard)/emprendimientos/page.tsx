@@ -4,7 +4,7 @@ import { EmprendimientosTable } from '@/features/emprendimientos/components/empr
 import { entrepreneurService } from '@/features/registro-emprendedor/services/entrepreneur.service'
 import { entrepeneurFormService } from '@/features/registro-emprendedor/services/entrepreneur-form.service'
 import {
-  requireSession,
+  requireRouteAccess,
   withSessionRedirect,
 } from '@/features/auth/services/session.service'
 import type { Emprendedor } from '@/types/entrepreneur.type'
@@ -13,7 +13,7 @@ import type { FormularioReferenciaGeneral } from '@/types/form.type'
 const LIMIT_FORMULARIOS = 1000
 
 export default async function EmprendimientosPage() {
-  const session = await requireSession()
+  const session = await requireRouteAccess('/emprendimientos')
 
   let entrepreneurs: Emprendedor[] = []
   let formularios: FormularioReferenciaGeneral[] = []
