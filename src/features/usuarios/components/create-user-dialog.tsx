@@ -3,6 +3,7 @@
 import { FormEvent, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { Eye, EyeOff, Loader2 } from 'lucide-react'
+import { toast } from 'sonner'
 
 import { Button } from '@/components/ui/button'
 import {
@@ -189,8 +190,10 @@ export function CreateUserDialog({
 
       if (!result.success) {
         setError(result.message)
+        toast.error(result.message)
         return
       }
+      toast.success(result.message)
       resetForm()
       onOpenChange(false)
       router.refresh()
@@ -212,17 +215,18 @@ export function CreateUserDialog({
         onOpenChange(nextOpen)
       }}
     >
-      <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
+      <DialogContent className="max-h-[90vh] w-[calc(100vw-2rem)] max-w-2xl overflow-y-auto p-4 sm:p-6">
         <DialogHeader>
           <DialogTitle>Nuevo usuario</DialogTitle>
 
           <DialogDescription>
-            Registra un usuario y asigna su rol dentro del sistema.
+            Registra un usuario y asigna su rol dentro del sistema en una sola
+            operación.
           </DialogDescription>
         </DialogHeader>
 
         <form className="space-y-5" onSubmit={handleSubmit}>
-          <div className="grid gap-4 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <FormField id="nombres" label="Nombres">
               <Input
                 id="nombres"
@@ -400,10 +404,11 @@ export function CreateUserDialog({
             </div>
           ) : null}
 
-          <DialogFooter>
+          <DialogFooter className="flex-col-reverse gap-2 sm:flex-row">
             <Button
               type="button"
               variant="outline"
+              className="w-full sm:w-auto"
               onClick={() => {
                 resetForm()
                 onOpenChange(false)
@@ -413,7 +418,7 @@ export function CreateUserDialog({
               Cancelar
             </Button>
 
-            <Button type="submit" disabled={isPending}>
+            <Button type="submit" className="w-full sm:w-auto" disabled={isPending}>
               {isPending ? (
                 <>
                   <Loader2 className="mr-2 size-4 animate-spin" />

@@ -3,7 +3,6 @@
 import { revalidatePath } from 'next/cache'
 
 import { requireAdmin } from '@/features/auth/services/session.service'
-import { userRoleService } from '@/features/usuarios/services/user-role.service'
 import { userService } from '@/features/usuarios/services/user.service'
 import { perfilService } from '@/features/usuarios/services/perfil.service'
 
@@ -62,12 +61,11 @@ export async function createUserWithRoleAction(
         cuenta,
         correo,
         contrasena: input.contrasena,
-        id_estado: 1,
+        id_rol: input.idRol,
         fecha_vigencia_desde: input.fechaVigenciaDesde,
         fecha_vigencia_hasta: input.fechaVigenciaHasta || null,
         nombres,
         apellidos,
-        intentos_fallidos: 0,
         requiere_cambio_pass: true,
         activo: input.activo,
       },
@@ -81,37 +79,6 @@ export async function createUserWithRoleAction(
         success: false,
         message:
           'El usuario fue enviado al servidor, pero la API no devolvió su identificador.',
-      }
-    }
-
-    try {
-      await userRoleService.createAssignment(
-        {
-          id_usuario: createdUser.id,
-          id_rol: input.idRol,
-          fecha_asignacion: getCurrentDate(),
-          fecha_expiracion: input.fechaVigenciaHasta || null,
-          asignado_por: session.usuario.id,
-          activo: input.activo ? 1 : 0,
-          observacion:
-            'Rol asignado desde el módulo administrativo de usuarios',
-        },
-        session.token
-      )
-    } catch (roleError) {
-      console.error(
-        'El usuario fue creado, pero no se pudo asignar el rol',
-        roleError
-      )
-
-      revalidatePath('/usuarios')
-
-      return {
-        success: false,
-        userId: createdUser.id,
-        message:
-          `El usuario USR-${createdUser.id} fue creado, pero no se pudo asignar el rol. ` +
-          'No vuelvas a crearlo; revisa la asignación de rol.',
       }
     }
 
@@ -151,15 +118,6 @@ export async function createUserWithRoleAction(
       message: getErrorMessage(error),
     }
   }
-}
-
-function getCurrentDate() {
-  const now = new Date()
-  const year = now.getFullYear()
-  const month = String(now.getMonth() + 1).padStart(2, '0')
-  const day = String(now.getDate()).padStart(2, '0')
-
-  return `${year}-${month}-${day}`
 }
 
 function getErrorMessage(error: unknown) {

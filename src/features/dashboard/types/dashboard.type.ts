@@ -64,6 +64,7 @@ export interface DashboardCardData {
 
 export interface DashboardData {
   hasApiError: boolean
+  canViewUsers: boolean
   totalUsuarios: number
   updatedAt: string
   cards: DashboardCardData[]

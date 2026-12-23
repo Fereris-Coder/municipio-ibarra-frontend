@@ -22,7 +22,7 @@ const ROLE_ROUTE_PREFIXES: Record<RoleCode, readonly string[]> = {
     '/registro',
     '/api/reportes',
   ],
-  PASANTE: [
+  TECNICO: [
     '/inicio',
     '/emprendedores',
     '/formularios',
@@ -36,10 +36,25 @@ export function isAdminUser(user?: Pick<AuthUser, 'rol'> | null): boolean {
   return Boolean(user?.rol?.es_admin || user?.rol?.codigo === 'ADMIN')
 }
 
+function normalizeRoleCode(code?: string | null): RoleCode | null {
+  if (!code) return null
+  const upper = code.toUpperCase()
+  if (upper === 'PASANTE') return 'TECNICO'
+  if (
+    upper === 'ADMIN' ||
+    upper === 'SUPERVISOR' ||
+    upper === 'TECNICO' ||
+    upper === 'LECTOR'
+  ) {
+    return upper
+  }
+  return null
+}
+
 export function getUserRoleCode(
   user?: Pick<AuthUser, 'rol'> | null
 ): RoleCode | null {
-  return user?.rol?.codigo ?? null
+  return normalizeRoleCode(user?.rol?.codigo)
 }
 
 function matchesRoutePrefix(pathname: string, prefix: string): boolean {
@@ -65,9 +80,9 @@ function resolveRoleCode(
   userOrRole?: Pick<AuthUser, 'rol'> | RoleCode | null
 ): RoleCode | null {
   if (!userOrRole) return null
-  if (typeof userOrRole === 'string') return userOrRole
+  if (typeof userOrRole === 'string') return normalizeRoleCode(userOrRole)
   if (isAdminUser(userOrRole)) return 'ADMIN'
-  return userOrRole.rol?.codigo ?? null
+  return normalizeRoleCode(userOrRole.rol?.codigo)
 }
 
 export function canApproveOrReject(
@@ -88,5 +103,5 @@ export function canWriteRecords(
   userOrRole?: Pick<AuthUser, 'rol'> | RoleCode | null
 ): boolean {
   const code = resolveRoleCode(userOrRole)
-  return code === 'ADMIN' || code === 'SUPERVISOR' || code === 'PASANTE'
+  return code === 'ADMIN' || code === 'SUPERVISOR' || code === 'TECNICO'
 }

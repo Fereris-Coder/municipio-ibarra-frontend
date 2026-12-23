@@ -9,6 +9,7 @@ import { unstable_rethrow } from 'next/navigation'
 import { entrepreneurService } from '@/features/registro-emprendedor/services/entrepreneur.service'
 import { entrepeneurFormService } from '@/features/registro-emprendedor/services/entrepreneur-form.service'
 import { userService } from '@/features/usuarios/services/user.service'
+import { isAdminUser } from '@/features/auth/permissions'
 import {
   requireSession,
   withSessionRedirect,
@@ -141,6 +142,7 @@ export async function getDashboardData(): Promise<DashboardData> {
 
   const session = await requireSession()
   const token = session.token
+  const canViewUsers = isAdminUser(session.usuario)
 
   try {
     const [
@@ -155,7 +157,19 @@ export async function getDashboardData(): Promise<DashboardData> {
       Promise.all([
         entrepreneurService.getAll(1, LIMIT, token),
         entrepeneurFormService.getAllReferenciaGeneral(1, LIMIT, token),
-        userService.getAll(1, LIMIT, token),
+        canViewUsers
+          ? userService.getAll(1, LIMIT, token).catch(() => ({
+              total: 0,
+              pages: 0,
+              currentPage: 1,
+              usuarios: [],
+            }))
+          : Promise.resolve({
+              total: 0,
+              pages: 0,
+              currentPage: 1,
+              usuarios: [],
+            }),
         getAsistenciasTecnicas(token),
         getGeneros(token),
         getSectores(token),
@@ -206,6 +220,8 @@ export async function getDashboardData(): Promise<DashboardData> {
 
   return {
     hasApiError,
+
+    canViewUsers,
 
     totalUsuarios: hasApiError ? 0 : totalUsuarios,
 
