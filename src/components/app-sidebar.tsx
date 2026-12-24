@@ -1,9 +1,11 @@
 'use client'
 
+import { useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import {
   Briefcase,
+  ChevronDown,
   ClipboardList,
   FileSpreadsheet,
   FileText,
@@ -26,6 +28,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarRail,
+  useSidebar,
 } from '@/components/ui/sidebar'
 import { logoutAction } from '@/features/auth/actions/auth.actions'
 import { canAccessRoute } from '@/features/auth/permissions'
@@ -85,10 +88,21 @@ interface AppSidebarProps {
 
 export function AppSidebar({ user }: AppSidebarProps) {
   const pathname = usePathname()
+  const { isMobile, setOpenMobile } = useSidebar()
   const visibleGroups = NAV_ITEMS.map((group) => ({
     ...group,
     items: group.items.filter((item) => canAccessRoute(user, item.url)),
   })).filter((group) => group.items.length > 0)
+
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({
+    Principal: true,
+    Formularios: true,
+    Asesorías: true,
+  })
+
+  const toggleGroup = (label: string) => {
+    setOpenGroups((prev) => ({ ...prev, [label]: !prev[label] }))
+  }
 
   return (
     <Sidebar collapsible="icon">
@@ -96,20 +110,20 @@ export function AppSidebar({ user }: AppSidebarProps) {
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton size="lg" asChild>
-              <Link href="/inicio">
+              <Link href="/inicio" onClick={() => isMobile && setOpenMobile(false)}>
                 <img
-                  className="flex size-8 items-center justify-center"
+                  className="flex size-8 shrink-0 items-center justify-center"
                   src="/images/escudo-ibarra.png"
                   alt="Logo Municipio de Ibarra"
                   width="100"
                   height="100"
                 />
 
-                <div className="flex flex-col gap-0.5 leading-none">
-                  <span className="text-xs font-semibold">
+                <div className="flex flex-col gap-0.5 leading-none min-w-0">
+                  <span className="text-xs font-semibold whitespace-normal">
                     Municipalidad Ibarra
                   </span>
-                  <span className="text-xs text-muted-foreground">
+                  <span className="text-xs text-muted-foreground whitespace-normal">
                     Emprendedores
                   </span>
                 </div>
@@ -119,46 +133,73 @@ export function AppSidebar({ user }: AppSidebarProps) {
         </SidebarMenu>
       </SidebarHeader>
 
-      <SidebarContent>
-        {visibleGroups.map((group) => (
-          <SidebarGroup key={group.label}>
-            <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
-            <SidebarGroupContent>
-              <SidebarMenu>
-                {group.items.map((item) => (
-                  <SidebarMenuItem key={item.title} className="mt-1">
-                    <SidebarMenuButton
-                      asChild
-                      isActive={
-                        pathname === item.url ||
-                        pathname.startsWith(`${item.url}/`)
-                      }
-                      tooltip={item.title}
-                    >
-                      <Link href={item.url}>
-                        <item.icon />
-                        <span>{item.title}</span>
-                      </Link>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                ))}
-              </SidebarMenu>
-            </SidebarGroupContent>
-          </SidebarGroup>
-        ))}
+      <SidebarContent className="gap-2 px-1 py-2">
+        {visibleGroups.map((group) => {
+          const isOpen = openGroups[group.label] ?? true
+          return (
+            <SidebarGroup
+              key={group.label}
+              className="rounded-lg border border-sidebar-border/60 bg-sidebar-accent/20 p-1.5"
+            >
+              <SidebarGroupLabel asChild>
+                <button
+                  type="button"
+                  onClick={() => toggleGroup(group.label)}
+                  className="flex w-full items-center justify-between px-2 py-1.5 text-xs font-semibold tracking-wide text-sidebar-foreground/80 hover:text-sidebar-foreground"
+                >
+                  <span>{group.label}</span>
+                  <ChevronDown
+                    className={`size-4 shrink-0 transition-transform duration-200 ${
+                      isOpen ? 'rotate-0' : '-rotate-90'
+                    }`}
+                  />
+                </button>
+              </SidebarGroupLabel>
+              {isOpen && (
+                <SidebarGroupContent>
+                  <SidebarMenu>
+                    {group.items.map((item) => (
+                      <SidebarMenuItem key={item.title} className="mt-0.5">
+                        <SidebarMenuButton
+                          asChild
+                          isActive={
+                            pathname === item.url ||
+                            pathname.startsWith(`${item.url}/`)
+                          }
+                          tooltip={item.title}
+                          className="h-auto min-h-9 py-1.5"
+                        >
+                          <Link
+                            href={item.url}
+                            onClick={() => isMobile && setOpenMobile(false)}
+                          >
+                            <item.icon className="shrink-0" />
+                            <span className="whitespace-normal leading-snug">
+                              {item.title}
+                            </span>
+                          </Link>
+                        </SidebarMenuButton>
+                      </SidebarMenuItem>
+                    ))}
+                  </SidebarMenu>
+                </SidebarGroupContent>
+              )}
+            </SidebarGroup>
+          )
+        })}
       </SidebarContent>
 
-      <SidebarFooter>
+      <SidebarFooter className="border-t border-sidebar-border/60 pt-2">
         {user && (
           <SidebarMenu>
             <SidebarMenuItem
-              className="px-2 text-xs text-muted-foreground truncate"
+              className="px-2 text-xs text-muted-foreground whitespace-normal break-words leading-snug"
               title={`Sesión: ${user.nombres}${user.rol ? ` (${user.rol.nombre})` : ''}`}
             >
               Sesión: {user.nombres}
             </SidebarMenuItem>
             {user.rol && (
-              <SidebarMenuItem className="px-2 text-[11px] font-medium text-primary/80 truncate">
+              <SidebarMenuItem className="px-2 text-[11px] font-medium text-primary/80 whitespace-normal break-words">
                 Rol: {user.rol.nombre}
               </SidebarMenuItem>
             )}
