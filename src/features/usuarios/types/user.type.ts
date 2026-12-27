@@ -26,13 +26,14 @@ export interface UsuarioCreateDTO {
   cuenta: string
   correo: string
   contrasena: string
-  id_estado: number
+  id_rol: number
+  id_estado?: number
   fecha_vigencia_desde: string
   fecha_vigencia_hasta: string | null
   nombres: string
   apellidos: string
-  intentos_fallidos: number
-  requiere_cambio_pass: boolean
+  intentos_fallidos?: number
+  requiere_cambio_pass?: boolean
   activo: boolean
 }
 

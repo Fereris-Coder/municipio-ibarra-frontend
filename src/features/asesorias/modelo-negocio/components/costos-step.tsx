@@ -470,6 +470,9 @@ function ProyeccionSection({
     useWatch({ control, name: 'proyeccion.annualFixedCostIncrease' }) ?? 0
   const margen = useWatch({ control, name: 'proyeccion.margen' }) ?? 0
 
+  const savedCostosFijos =
+    useWatch({ control, name: 'proyeccion.costosFijos' }) ?? 0
+
   const fijos = useWatch({ control, name: 'fijos' }) ?? []
   const insumos = useWatch({ control, name: 'insumos' }) ?? []
   const productos = useModeloNegocioWizardStore(
@@ -480,7 +483,8 @@ function ProyeccionSection({
     (sum, row) => sum + (Number(row?.valor) || 0),
     0
   )
-  const costosFijosTrimestral = costosFijosMensual * 3
+  const costosFijosTrimestral =
+    fijos.length > 0 ? costosFijosMensual * 3 : Number(savedCostosFijos) || 0
 
   const costoVariableUnitario = insumos.reduce(
     (sum, row) => sum + (Number(row?.costoUnit) || 0),
@@ -488,8 +492,13 @@ function ProyeccionSection({
   )
 
   useEffect(() => {
-    setValue('proyeccion.costosFijos', Number(costosFijosTrimestral.toFixed(2)))
-  }, [costosFijosTrimestral, setValue])
+    if (fijos.length > 0 || costosFijosMensual > 0) {
+      setValue(
+        'proyeccion.costosFijos',
+        Number((costosFijosMensual * 3).toFixed(2))
+      )
+    }
+  }, [fijos.length, costosFijosMensual, setValue])
 
   useEffect(() => {
     setValue(

@@ -72,36 +72,38 @@ export function DashboardView({ data }: DashboardViewProps) {
             </div>
 
             <div className="flex flex-col gap-2 sm:flex-row">
-              <div className="flex items-center gap-3 rounded-xl border bg-background/80 px-4 py-3 shadow-sm backdrop-blur">
-                <div className="flex size-10 items-center justify-center rounded-lg bg-primary/10">
-                  <Users className="size-5 text-primary" aria-hidden="true" />
+              {data.canViewUsers ? (
+                <div className="flex min-w-0 items-center gap-3 rounded-xl border bg-background/80 px-4 py-3 shadow-sm backdrop-blur">
+                  <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10">
+                    <Users className="size-5 text-primary" aria-hidden="true" />
+                  </div>
+
+                  <div className="min-w-0">
+                    <p className="text-xs text-muted-foreground">
+                      Usuarios del sistema
+                    </p>
+
+                    <p className="text-lg font-bold">
+                      {data.totalUsuarios.toLocaleString('es-EC')}
+                    </p>
+                  </div>
                 </div>
+              ) : null}
 
-                <div>
-                  <p className="text-xs text-muted-foreground">
-                    Usuarios del sistema
-                  </p>
-
-                  <p className="text-lg font-bold">
-                    {data.totalUsuarios.toLocaleString('es-EC')}
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-3 rounded-xl border bg-background/80 px-4 py-3 shadow-sm backdrop-blur">
-                <div className="flex size-10 items-center justify-center rounded-lg bg-muted">
+              <div className="flex min-w-0 items-center gap-3 rounded-xl border bg-background/80 px-4 py-3 shadow-sm backdrop-blur">
+                <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-muted">
                   <RefreshCw
                     className="size-4 text-muted-foreground"
                     aria-hidden="true"
                   />
                 </div>
 
-                <div>
+                <div className="min-w-0">
                   <p className="text-xs text-muted-foreground">
                     Última actualización
                   </p>
 
-                  <p className="max-w-56 text-xs font-medium leading-5">
+                  <p className="max-w-56 break-words text-xs font-medium leading-5">
                     {data.updatedAt}
                   </p>
                 </div>

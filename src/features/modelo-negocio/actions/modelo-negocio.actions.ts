@@ -1,7 +1,13 @@
 'use server'
 
+import {
+  canApproveOrReject,
+  canDeleteRecords,
+  canWriteRecords,
+} from '@/features/auth/permissions'
 import { withSessionRedirect } from '@/features/auth/services/session.service'
 import { modeloNegocioService } from '../services/modelo-negocio-crud.service'
+import { catalogService as simeCatalogService } from '../services/sime.service'
 import type { PaginationParams } from '../types/modelo-negocio-api.types'
 import type {
   ObjetivoEspecificoDTO,
@@ -12,8 +18,13 @@ import type {
   CostoFijoDTO,
   InversionInicialDTO,
   FodaDTO,
+  CanvasDTO,
 } from '../types/modelo-negocio-api.types'
 import type { ModeloNegocioState } from '@/features/asesorias/modelo-negocio/types/wizard-form.type'
+import {
+  deriveCanvas,
+  type CanvasBlockId,
+} from '@/features/asesorias/modelo-negocio/utils/canvas-selector'
 
 // ── Simple upsert steps (1:1 tables) ──────────────────────────────
 
@@ -39,7 +50,7 @@ const SIMPLE_STEP_API_MAP: Record<
     extractKey: (d) => ({
       antecedentes: d.antecedentes.antecedentes,
       justificacion: d.justificacion.justificacion,
-      impacto: '',
+      impacto: d.justificacion.impacto ?? '',
       objetivo_general: d.objetivos.objetivoGeneral,
     }),
   },
@@ -48,7 +59,7 @@ const SIMPLE_STEP_API_MAP: Record<
     extractKey: (d) => ({
       antecedentes: d.antecedentes.antecedentes,
       justificacion: d.justificacion.justificacion,
-      impacto: '',
+      impacto: d.justificacion.impacto ?? '',
       objetivo_general: d.objetivos.objetivoGeneral,
     }),
   },
@@ -57,7 +68,7 @@ const SIMPLE_STEP_API_MAP: Record<
     extractKey: (d) => ({
       antecedentes: d.antecedentes.antecedentes,
       justificacion: d.justificacion.justificacion,
-      impacto: '',
+      impacto: d.justificacion.impacto ?? '',
       objetivo_general: d.objetivos.objetivoGeneral,
     }),
   },
@@ -201,6 +212,7 @@ async function savePortafolio(
 
   // Create new products
   const productos = formData.propuesta.portafolio
+  const imagenes = formData.propuesta.portafolioImagenes ?? []
   for (let i = 0; i < productos.length; i++) {
     const nombre = productos[i]
     if (nombre.trim()) {
@@ -210,7 +222,7 @@ async function savePortafolio(
             codigo_producto: `PROD-${modeloId}-${i + 1}`,
             id_propuesta: idPropuesta,
             nombre: nombre,
-            imagen: null,
+            imagen: imagenes[i] ?? null,
           },
           token
         )
@@ -268,7 +280,7 @@ async function saveIngresos(
           codigo_producto: prod.producto,
           orden: i + 1,
           precio: prod.precio,
-          peso: 0,
+          peso: Math.round(Number(prod.peso) || 0),
         },
         token
       )
@@ -276,27 +288,86 @@ async function saveIngresos(
   }
 }
 
+const CANVAS_BLOCK_CODE_MAP: Record<CanvasBlockId, string> = {
+  socios: 'kp',
+  actividades: 'ka',
+  recursos: 'kr',
+  propuesta: 'vp',
+  relacion: 'cr',
+  canales: 'ch',
+  segmentos: 'cs',
+  costos: 'co',
+  ingresos: 'rs',
+}
+
 async function saveAnexos(
   modeloId: number,
   formData: ModeloNegocioState,
   token: string
 ) {
-  const existing = await modeloNegocioService
-    .getFoda(modeloId, token)
-    .catch(() => ({ ok: false, data: [] as FodaDTO[] }))
+  const [existing, cuadrantesRes] = await Promise.all([
+    modeloNegocioService
+      .getFoda(modeloId, token)
+      .catch(() => ({ ok: false, data: [] as FodaDTO[] })),
+    simeCatalogService
+      .getCuadranteFoda(token)
+      .catch(() => ({ total: 0, data: [] })),
+  ])
   for (const item of existing?.data ?? []) {
     await modeloNegocioService.deleteFoda(item.id, token).catch(() => {})
   }
 
-  const cuadrantes = [
-    { id_cuadrante: 1, contenido: formData.anexos.fortalezas },
-    { id_cuadrante: 2, contenido: formData.anexos.oportunidades },
-    { id_cuadrante: 3, contenido: formData.anexos.debilidades },
-    { id_cuadrante: 4, contenido: formData.anexos.amenazas },
+  const fodaIdByCode = new Map(
+    (cuadrantesRes.data ?? []).map((q) => [q.codigo.toUpperCase(), q.id])
+  )
+  const cuadrantes: {
+    codigo: string
+    fallbackId: number
+    contenido: string
+  }[] = [
+    { codigo: 'F', fallbackId: 1, contenido: formData.anexos.fortalezas },
+    { codigo: 'O', fallbackId: 2, contenido: formData.anexos.oportunidades },
+    { codigo: 'D', fallbackId: 3, contenido: formData.anexos.debilidades },
+    { codigo: 'A', fallbackId: 4, contenido: formData.anexos.amenazas },
   ]
   for (const c of cuadrantes) {
+    const idCuadrante = fodaIdByCode.get(c.codigo) ?? c.fallbackId
     if (c.contenido.trim()) {
-      await modeloNegocioService.saveFoda(modeloId, c, token)
+      await modeloNegocioService.saveFoda(
+        modeloId,
+        { id_cuadrante: idCuadrante, contenido: c.contenido },
+        token
+      )
+    }
+  }
+
+  // Persistir los 9 bloques del Modelo Canvas en mn_canvas
+  const [existingCanvas, bloquesRes] = await Promise.all([
+    modeloNegocioService
+      .getCanvas(modeloId, token)
+      .catch(() => ({ ok: false, data: [] as CanvasDTO[] })),
+    simeCatalogService
+      .getBloqueCanvas(token)
+      .catch(() => ({ total: 0, data: [] })),
+  ])
+  for (const item of existingCanvas?.data ?? []) {
+    await modeloNegocioService.deleteCanvas(item.id, token).catch(() => {})
+  }
+
+  const blockIdByCode = new Map(
+    (bloquesRes.data ?? []).map((b) => [b.codigo.toLowerCase(), b.id])
+  )
+  const canvasBlocks = deriveCanvas(formData)
+  for (let i = 0; i < canvasBlocks.length; i++) {
+    const bloque = canvasBlocks[i]
+    const codigo = CANVAS_BLOCK_CODE_MAP[bloque.id]
+    const idBloque = blockIdByCode.get(codigo) ?? i + 1
+    if (idBloque && bloque.contenido.trim()) {
+      await modeloNegocioService.saveCanvas(
+        modeloId,
+        { id_bloque: idBloque, contenido: bloque.contenido },
+        token
+      )
     }
   }
 }
@@ -373,16 +444,26 @@ async function saveCostos(
 
   // Proyección supuestos
   const proj = formData.costos.proyeccion
+  const costosFijosTrimestral =
+    formData.costos.fijos.reduce((sum, f) => sum + (Number(f.valor) || 0), 0) *
+    3
+  const costosFijosFinal =
+    Number(proj.costosFijos) > 0
+      ? Number(proj.costosFijos)
+      : Number(costosFijosTrimestral.toFixed(2))
   await modeloNegocioService.saveProyeccionSupuestos(
     modeloId,
     {
       precio: proj.precio,
-      costos_fijos: proj.costosFijos,
+      costos_fijos: costosFijosFinal,
       crecimiento: proj.growth,
       start_units: proj.startUnits,
       var_ratio: proj.costoVariableUnitario,
       margen: proj.margen,
-      aumento_anual_cfijos: proj.annualFixedCostIncrease,
+      aumento_anual_cfijos: Math.max(
+        0,
+        Number(proj.annualFixedCostIncrease) || 0
+      ),
     },
     token
   )
@@ -427,6 +508,9 @@ export async function createModeloAction(
         m.getSession()
       )
     if (!session) throw new Error('Sesión no encontrada')
+    if (!canWriteRecords(session.usuario)) {
+      throw new Error('No tienes permisos para crear modelos de negocio.')
+    }
 
     const result = await modeloNegocioService.create(
       {
@@ -458,6 +542,9 @@ export async function updateModeloAction(
     (m) => m.getSession()
   )
   if (!session) throw new Error('Sesión no encontrada')
+  if (!canWriteRecords(session.usuario)) {
+    throw new Error('No tienes permisos para actualizar modelos de negocio.')
+  }
 
   return modeloNegocioService.update(modeloId, data, session.token)
 }
@@ -471,6 +558,9 @@ export async function saveStepAction(
     (m) => m.getSession()
   )
   if (!session) throw new Error('Sesión no encontrada')
+  if (!canWriteRecords(session.usuario)) {
+    throw new Error('No tienes permisos para guardar avances del modelo.')
+  }
 
   const token = session.token
 
@@ -560,6 +650,7 @@ export async function loadModeloAction(modeloId: number) {
     recursosActividades,
     conclusiones,
     foda,
+    canvas,
     costosVariables,
     costosFijos,
     inversionInicial,
@@ -586,6 +677,7 @@ export async function loadModeloAction(modeloId: number) {
       .getConclusiones(modeloId, session.token)
       .catch(() => null),
     modeloNegocioService.getFoda(modeloId, session.token).catch(() => null),
+    modeloNegocioService.getCanvas(modeloId, session.token).catch(() => null),
     modeloNegocioService
       .getCostosVariables(modeloId, session.token)
       .catch(() => null),
@@ -645,6 +737,7 @@ export async function loadModeloAction(modeloId: number) {
       recursosActividades: recursosActividades?.data ?? null,
       conclusiones: conclusiones?.data ?? null,
       foda: foda?.data ?? null,
+      canvas: canvas?.data ?? null,
       costosVariables: costosVariables?.data ?? null,
       costosFijos: costosFijos?.data ?? null,
       inversionInicial: inversionInicial?.data ?? null,
@@ -688,6 +781,9 @@ export async function deleteModeloAction(modeloId: number) {
     (m) => m.getSession()
   )
   if (!session) throw new Error('Sesión no encontrada')
+  if (!canDeleteRecords(session.usuario)) {
+    throw new Error('No tienes permisos para eliminar modelos de negocio.')
+  }
 
   return modeloNegocioService.delete(modeloId, session.token)
 }
@@ -701,6 +797,25 @@ export async function changeEstadoAction(
     (m) => m.getSession()
   )
   if (!session) throw new Error('Sesión no encontrada')
+  if (!canWriteRecords(session.usuario)) {
+    throw new Error('No tienes permisos para cambiar el estado del modelo.')
+  }
+
+  const estadosRes = await simeCatalogService
+    .getEstadoModelo(session.token)
+    .catch(() => ({ total: 0, data: [] }))
+  const targetEstado = (estadosRes.data ?? []).find((e) => e.id === idEstado)
+  const isApprovalOrRejection = targetEstado
+    ? Boolean(targetEstado.es_terminal) ||
+      targetEstado.codigo === 'APROBADO' ||
+      targetEstado.codigo === 'RECHAZADO'
+    : idEstado === 3 || idEstado === 4
+
+  if (isApprovalOrRejection && !canApproveOrReject(session.usuario)) {
+    throw new Error(
+      'Solo un administrador o supervisor puede aprobar o rechazar modelos.'
+    )
+  }
 
   return modeloNegocioService.changeEstado(
     modeloId,

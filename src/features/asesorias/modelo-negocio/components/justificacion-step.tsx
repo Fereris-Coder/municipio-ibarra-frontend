@@ -42,8 +42,8 @@ export const JustificacionStep = forwardRef<StepHandle, JustificacionStepProps>(
     return (
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-8">
         <StepHeader
-          title="Justificación"
-          subtitle="Por qué el emprendimiento y el modelo de negocio son necesarios."
+          title="Justificación e impacto"
+          subtitle="Por qué el emprendimiento es necesario y cuál es el impacto esperado en su entorno."
         />
 
         <Controller
@@ -53,7 +53,27 @@ export const JustificacionStep = forwardRef<StepHandle, JustificacionStepProps>(
           render={({ field, fieldState }) => (
             <Field data-invalid={fieldState.invalid}>
               <FieldLabel htmlFor={field.name}>Justificación *</FieldLabel>
-              <Textarea {...field} id={field.name} rows={7} />
+              <Textarea {...field} id={field.name} rows={6} />
+              {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+            </Field>
+          )}
+        />
+
+        <Controller
+          name="impacto"
+          control={control}
+          render={({ field, fieldState }) => (
+            <Field data-invalid={fieldState.invalid}>
+              <FieldLabel htmlFor={field.name}>
+                Impacto esperado (económico, social o comunitario)
+              </FieldLabel>
+              <Textarea
+                {...field}
+                value={field.value ?? ''}
+                id={field.name}
+                rows={5}
+                placeholder="Describe los beneficios o cambios positivos que generará el emprendimiento..."
+              />
               {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
             </Field>
           )}

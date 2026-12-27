@@ -1,19 +1,51 @@
 import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
 import { SESSION_COOKIE } from '@/features/auth/constants'
+import { canAccessRoute } from '@/features/auth/permissions'
+import type { AuthUser } from '@/features/auth/types/auth.type'
 
 const PUBLIC_ROUTES = new Set(['/', '/iniciar-sesion', '/registro'])
+
+interface ParsedSession {
+  usuario?: AuthUser
+}
+
+function parseSessionCookie(
+  sessionCookie: string | undefined
+): ParsedSession | null {
+  if (!sessionCookie) return null
+  try {
+    const parsed = JSON.parse(sessionCookie) as ParsedSession
+    if (!parsed || typeof parsed !== 'object' || !parsed.usuario) {
+      return null
+    }
+    return parsed
+  } catch {
+    return null
+  }
+}
 
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl
   const sessionCookie = request.cookies.get(SESSION_COOKIE)?.value
-  const hasSession = Boolean(sessionCookie)
+  const hasSessionCookie = Boolean(sessionCookie)
+  const parsedSession = parseSessionCookie(sessionCookie)
   const isPublicRoute = PUBLIC_ROUTES.has(pathname)
+  const isApiRoute = pathname.startsWith('/api/')
 
-  // Sesión con rol vencido: se borra la cookie para romper el loop
-  // /iniciar-sesion -> /inicio -> /iniciar-sesion. El login la niega
-  // con mensaje descriptivo.
-  if (hasSession && isSessionRoleExpired(sessionCookie)) {
+  // Cookie corrupta o sesión con rol vencido: limpiar cookie para evitar loops.
+  if (
+    hasSessionCookie &&
+    (!parsedSession || isSessionRoleExpired(parsedSession))
+  ) {
+    if (isApiRoute) {
+      const response = NextResponse.json(
+        { msg: 'Sesión inválida o expirada.' },
+        { status: 401 }
+      )
+      response.cookies.delete(SESSION_COOKIE)
+      return response
+    }
     const response = NextResponse.redirect(
       new URL('/iniciar-sesion', request.url)
     )
@@ -21,34 +53,50 @@ export function proxy(request: NextRequest) {
     return response
   }
 
-  if (!hasSession && !isPublicRoute) {
+  const hasValidSession = Boolean(parsedSession)
+
+  if (!hasValidSession && !isPublicRoute) {
+    if (isApiRoute) {
+      return NextResponse.json(
+        { msg: 'No hay una sesión activa.' },
+        { status: 401 }
+      )
+    }
     return NextResponse.redirect(new URL('/iniciar-sesion', request.url))
   }
 
-  if (hasSession && pathname === '/iniciar-sesion') {
+  if (hasValidSession && pathname === '/iniciar-sesion') {
     return NextResponse.redirect(new URL('/inicio', request.url))
+  }
+
+  if (
+    hasValidSession &&
+    !isPublicRoute &&
+    !canAccessRoute(parsedSession?.usuario, pathname)
+  ) {
+    if (isApiRoute) {
+      return NextResponse.json(
+        { msg: 'No tienes permisos para acceder a este recurso.' },
+        { status: 403 }
+      )
+    }
+    if (pathname !== '/inicio') {
+      return NextResponse.redirect(new URL('/inicio', request.url))
+    }
   }
 
   return NextResponse.next()
 }
 
-function isSessionRoleExpired(sessionCookie: string | undefined): boolean {
-  if (!sessionCookie) return false
-  try {
-    const session = JSON.parse(sessionCookie) as {
-      usuario?: { rol?: unknown; rolVenceEl?: string | null }
-    }
-    if (!session.usuario?.rol) return false
-    const venceEl = session.usuario.rolVenceEl
-    if (!venceEl) return false
-    const today = new Date()
-    const yyyy = today.getFullYear()
-    const mm = String(today.getMonth() + 1).padStart(2, '0')
-    const dd = String(today.getDate()).padStart(2, '0')
-    return venceEl.slice(0, 10) < `${yyyy}-${mm}-${dd}`
-  } catch {
-    return false
-  }
+function isSessionRoleExpired(session: ParsedSession | null): boolean {
+  if (!session?.usuario?.rol) return false
+  const venceEl = session.usuario.rolVenceEl
+  if (!venceEl) return false
+  const today = new Date()
+  const yyyy = today.getFullYear()
+  const mm = String(today.getMonth() + 1).padStart(2, '0')
+  const dd = String(today.getDate()).padStart(2, '0')
+  return venceEl.slice(0, 10) < `${yyyy}-${mm}-${dd}`
 }
 
 export const config = {

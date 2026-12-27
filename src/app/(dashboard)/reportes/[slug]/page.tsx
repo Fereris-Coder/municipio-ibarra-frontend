@@ -4,7 +4,7 @@ import { ArrowLeft } from 'lucide-react'
 import { SidebarTrigger } from '@/components/ui/sidebar'
 import {
   getSession,
-  requireSession,
+  requireRouteAccess,
 } from '@/features/auth/services/session.service'
 import { getReportDefinition } from '@/features/reportes/config/reports.config'
 import { ReportFiltersForm } from '@/features/reportes/components/report-filters-form'
@@ -15,7 +15,7 @@ interface ReportPageProps {
 
 export default async function ReportPage({ params }: ReportPageProps) {
   const { slug } = await params
-  await requireSession()
+  await requireRouteAccess(`/reportes/${slug}`)
 
   const report = getReportDefinition(slug)
   if (!report) {

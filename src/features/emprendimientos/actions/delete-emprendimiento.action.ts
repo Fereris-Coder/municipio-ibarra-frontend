@@ -2,6 +2,7 @@
 
 import { revalidatePath } from 'next/cache'
 import { entrepeneurFormService } from '@/features/registro-emprendedor/services/entrepreneur-form.service'
+import { canAccessRoute, canDeleteRecords } from '@/features/auth/permissions'
 import {
   requireSession,
   withSessionRedirect,
@@ -14,6 +15,12 @@ function isNotFound(error: unknown) {
 
 export async function deleteEmprendimientoAction(id: number) {
   const session = await requireSession()
+  if (
+    !canAccessRoute(session.usuario, '/emprendimientos') ||
+    !canDeleteRecords(session.usuario)
+  ) {
+    throw new Error('No tienes permisos para eliminar emprendimientos.')
+  }
 
   await withSessionRedirect(async () => {
     const sectores = await entrepeneurFormService

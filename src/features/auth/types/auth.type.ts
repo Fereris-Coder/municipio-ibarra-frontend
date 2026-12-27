@@ -3,7 +3,7 @@ export interface LoginCredentials {
   contrasena: string
 }
 
-export type RoleCode = 'ADMIN' | 'SUPERVISOR' | 'PASANTE' | 'LECTOR'
+export type RoleCode = 'ADMIN' | 'SUPERVISOR' | 'TECNICO' | 'LECTOR'
 
 export interface Role {
   id: number

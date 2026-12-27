@@ -2,6 +2,7 @@
 
 import { revalidatePath } from 'next/cache'
 import { entrepeneurFormService } from '@/features/registro-emprendedor/services/entrepreneur-form.service'
+import { canAccessRoute, canWriteRecords } from '@/features/auth/permissions'
 import {
   requireSession,
   withSessionRedirect,
@@ -13,6 +14,12 @@ export async function updateEmprendimientoAction(
   payload: FormularioReferenciaGeneralUpdateDTO
 ) {
   const session = await requireSession()
+  if (
+    !canAccessRoute(session.usuario, '/emprendimientos') ||
+    !canWriteRecords(session.usuario)
+  ) {
+    throw new Error('No tienes permisos para actualizar emprendimientos.')
+  }
   await withSessionRedirect(() =>
     entrepeneurFormService.updateReferenciaGeneral(id, payload, session.token)
   )

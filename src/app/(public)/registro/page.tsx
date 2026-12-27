@@ -7,7 +7,7 @@ import {
 import { RegisterWizard } from '@/features/registro-emprendedor/components/register-wizard-form'
 import { catalogService } from '@/features/registro-emprendedor/services/catalog.service'
 import {
-  requireSession,
+  requireRouteAccess,
   withSessionRedirect,
 } from '@/features/auth/services/session.service'
 import { Button } from '@/components/ui/button'
@@ -16,7 +16,7 @@ import Link from 'next/link'
 export const dynamic = 'force-dynamic'
 
 export default async function Page() {
-  const session = await requireSession('/registro')
+  const session = await requireRouteAccess('/registro')
   const catalogs = await withSessionRedirect(() =>
     catalogService.getAllCatalogs(session.token)
   )

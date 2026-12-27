@@ -1,11 +1,13 @@
 import { unstable_rethrow } from 'next/navigation'
+import { ApiError } from '@/lib/https'
 import { SidebarTrigger } from '@/components/ui/sidebar'
 import {
-  requireSession,
+  requireRouteAccess,
   withSessionRedirect,
 } from '@/features/auth/services/session.service'
 import { entrepreneurService } from '@/features/registro-emprendedor/services/entrepreneur.service'
 import { entrepeneurFormService } from '@/features/registro-emprendedor/services/entrepreneur-form.service'
+import { catalogService } from '@/features/registro-emprendedor/services/catalog.service'
 import { ModeloNegocioListado } from '@/features/asesorias/modelo-negocio/components/modelo-negocio-listado'
 import { ModeloNegocioWizard } from '@/features/asesorias/modelo-negocio/components/modelo-negocio-wizard'
 import { fichaContextoService } from '@/features/asesorias/modelo-negocio/services/ficha-contexto.service'
@@ -28,7 +30,7 @@ export default async function ModeloNegocioPage({
   searchParams,
 }: ModeloNegocioPageProps) {
   const { id, formularioRef } = await searchParams
-  const session = await requireSession()
+  const session = await requireRouteAccess('/asesorias/modelo-negocio')
 
   // If id is provided, try to load the modelo and its context
   let modeloNegocioId: number | null = null
@@ -143,7 +145,7 @@ export default async function ModeloNegocioPage({
 
   if (!contexto) {
     try {
-      const [modelosRes, entrepreneursRes, formulariosRes] =
+      const [modelosRes, entrepreneursRes, formulariosRes, estadosRes] =
         await withSessionRedirect(() =>
           Promise.all([
             modeloNegocioService.list(
@@ -156,6 +158,14 @@ export default async function ModeloNegocioPage({
               LIMIT_EMPRENDIMIENTOS,
               session.token
             ),
+            catalogService
+              .getEntrepreneurStatuses(session.token)
+              .catch((error) => {
+                if (error instanceof ApiError && error.status === 401) {
+                  throw error
+                }
+                return { total: 0, data: [] }
+              }),
           ])
         )
 
@@ -167,11 +177,18 @@ export default async function ModeloNegocioPage({
         ])
       )
 
+      const approvedStatus = (estadosRes.data ?? []).find(
+        (estado) =>
+          estado.codigo?.toUpperCase() === 'APROBADO' ||
+          /aprob|valid|habilit/i.test(estado.descripcion)
+      )
+
       emprendimientos = (formulariosRes.formularios_referencia_general ?? [])
         .filter(
           (formulario) =>
             formulario.tiene_emprendimiento &&
-            formulario.id_estado_emprendedor === 3
+            Boolean(approvedStatus) &&
+            formulario.id_estado_emprendedor === approvedStatus?.id
         )
         .map((formulario) => {
           const emprendedor = entrepreneursById.get(formulario.id_emprendedor)
@@ -224,6 +241,7 @@ export default async function ModeloNegocioPage({
           <ModeloNegocioListado
             modelosIniciales={modelosIniciales}
             emprendimientos={emprendimientos}
+            userRole={session.usuario.rol?.codigo ?? null}
           />
         )}
       </div>

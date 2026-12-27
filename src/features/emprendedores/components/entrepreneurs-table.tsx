@@ -24,6 +24,12 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import type { Emprendedor } from '@/types/entrepreneur.type'
 import type { FormularioReferenciaGeneral } from '@/types/form.type'
+import type { RoleCode } from '@/features/auth/types/auth.type'
+import {
+  canApproveOrReject,
+  canDeleteRecords,
+  canWriteRecords,
+} from '@/features/auth/permissions'
 import { formatDate } from '@/lib/date'
 import { EntrepreneurDetailDialog } from './entrepreneur-detail-dialog'
 import { DeleteEntrepreneurDialog } from './delete-entrepeneur-dialog'
@@ -50,12 +56,17 @@ const ESTADO_MAP: Record<
 interface EntrepreneursTableProps {
   entrepreneurs: Emprendedor[]
   formularios: FormularioReferenciaGeneral[]
+  userRole?: RoleCode | null
 }
 
 export function EntrepreneursTable({
   entrepreneurs,
   formularios,
+  userRole,
 }: EntrepreneursTableProps) {
+  const allowWrite = canWriteRecords(userRole)
+  const allowApprove = canApproveOrReject(userRole)
+  const allowDelete = canDeleteRecords(userRole)
   const [selectedEntrepreneur, setSelectedEntrepreneur] =
     useState<Emprendedor | null>(null)
   const [selectedFormulario, setSelectedFormulario] =
@@ -179,19 +190,21 @@ export function EntrepreneursTable({
                   <TableCell>{fecha}</TableCell>
                   <TableCell>
                     <div className="flex items-center justify-center gap-1">
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        title="Añadir emprendimiento"
-                        aria-label={`Añadir emprendimiento a ${entrepreneur.nombres_apellidos}`}
-                        onClick={() =>
-                          router.push(
-                            `/emprendedores/${entrepreneur.id}/emprendimiento/nuevo`
-                          )
-                        }
-                      >
-                        <Building2 className="size-4 text-primary" />
-                      </Button>
+                      {allowWrite && (
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          title="Añadir emprendimiento"
+                          aria-label={`Añadir emprendimiento a ${entrepreneur.nombres_apellidos}`}
+                          onClick={() =>
+                            router.push(
+                              `/emprendedores/${entrepreneur.id}/emprendimiento/nuevo`
+                            )
+                          }
+                        >
+                          <Building2 className="size-4 text-primary" />
+                        </Button>
+                      )}
                       <Button
                         size="icon"
                         variant="ghost"
@@ -199,60 +212,68 @@ export function EntrepreneursTable({
                       >
                         <Eye className="size-4 text-blue-500" />
                       </Button>
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        onClick={() =>
-                          router.push(
-                            `/emprendedores/${entrepreneur.id}/editar`
-                          )
-                        }
-                      >
-                        <Pencil className="size-4 text-yellow-500" />
-                      </Button>
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        disabled={!formulario || isTerminal}
-                        onClick={() => {
-                          if (!formulario) return
-                          setChangeEstadoTarget({
-                            formularioId: formulario.id,
-                            tipo: 'aprobar',
-                          })
-                          setChangeEstadoDialogOpen(true)
-                        }}
-                      >
-                        <Check className="size-4 text-green-500" />
-                      </Button>
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        disabled={!formulario || isTerminal}
-                        onClick={() => {
-                          if (!formulario) return
-                          setChangeEstadoTarget({
-                            formularioId: formulario.id,
-                            tipo: 'rechazar',
-                          })
-                          setChangeEstadoDialogOpen(true)
-                        }}
-                      >
-                        <X className="size-4 text-orange-500" />
-                      </Button>
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        onClick={() => {
-                          setSelectedForDelete({
-                            id: entrepreneur.id,
-                            name: entrepreneur.nombres_apellidos,
-                          })
-                          setDeleteDialogOpen(true)
-                        }}
-                      >
-                        <Trash2 className="size-4 text-red-500" />
-                      </Button>
+                      {allowWrite && (
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          onClick={() =>
+                            router.push(
+                              `/emprendedores/${entrepreneur.id}/editar`
+                            )
+                          }
+                        >
+                          <Pencil className="size-4 text-yellow-500" />
+                        </Button>
+                      )}
+                      {allowApprove && (
+                        <>
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            disabled={!formulario || isTerminal}
+                            onClick={() => {
+                              if (!formulario) return
+                              setChangeEstadoTarget({
+                                formularioId: formulario.id,
+                                tipo: 'aprobar',
+                              })
+                              setChangeEstadoDialogOpen(true)
+                            }}
+                          >
+                            <Check className="size-4 text-green-500" />
+                          </Button>
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            disabled={!formulario || isTerminal}
+                            onClick={() => {
+                              if (!formulario) return
+                              setChangeEstadoTarget({
+                                formularioId: formulario.id,
+                                tipo: 'rechazar',
+                              })
+                              setChangeEstadoDialogOpen(true)
+                            }}
+                          >
+                            <X className="size-4 text-orange-500" />
+                          </Button>
+                        </>
+                      )}
+                      {allowDelete && (
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          onClick={() => {
+                            setSelectedForDelete({
+                              id: entrepreneur.id,
+                              name: entrepreneur.nombres_apellidos,
+                            })
+                            setDeleteDialogOpen(true)
+                          }}
+                        >
+                          <Trash2 className="size-4 text-red-500" />
+                        </Button>
+                      )}
                     </div>
                   </TableCell>
                 </TableRow>

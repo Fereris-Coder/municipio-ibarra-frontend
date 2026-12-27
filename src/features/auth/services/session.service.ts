@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation'
 import { ApiError } from '@/lib/https'
 import { isDateExpired } from '@/lib/date'
 import { SESSION_COOKIE } from '../constants'
+import { canAccessRoute, isAdminUser } from '../permissions'
 import type { Session } from '../types/auth.type'
 
 export async function getSession(): Promise<Session | null> {
@@ -39,10 +40,17 @@ export async function requireSession(redirectTo?: string): Promise<Session> {
 export async function requireAdmin(): Promise<Session> {
   const session = await requireSession('/usuarios')
 
-  if (
-    isSessionRoleExpired(session) ||
-    session.usuario.rol?.codigo !== 'ADMIN'
-  ) {
+  if (isSessionRoleExpired(session) || !isAdminUser(session.usuario)) {
+    redirect('/inicio')
+  }
+
+  return session
+}
+
+export async function requireRouteAccess(pathname: string): Promise<Session> {
+  const session = await requireSession(pathname)
+
+  if (!canAccessRoute(session.usuario, pathname)) {
     redirect('/inicio')
   }
 

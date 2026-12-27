@@ -25,6 +25,7 @@ export const initialState: WizardStoreState = {
     },
     justificacion: {
       justificacion: '',
+      impacto: '',
     },
     objetivos: {
       objetivoGeneral: '',
@@ -33,6 +34,7 @@ export const initialState: WizardStoreState = {
     propuesta: {
       propuestaValor: '',
       portafolio: [],
+      portafolioImagenes: [],
     },
     segmentos: {
       segmentos: '',

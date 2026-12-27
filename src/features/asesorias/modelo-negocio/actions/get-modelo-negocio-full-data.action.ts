@@ -2,6 +2,7 @@
 
 import { requireSession } from '@/features/auth/services/session.service'
 import { modeloNegocioService } from '@/features/modelo-negocio/services/modelo-negocio-crud.service'
+import { catalogService as simeCatalogService } from '@/features/modelo-negocio/services/sime.service'
 import { entrepreneurService } from '@/features/registro-emprendedor/services/entrepreneur.service'
 import { entrepeneurFormService } from '@/features/registro-emprendedor/services/entrepreneur-form.service'
 import { calculateFinancialProjection } from '@/features/asesorias/modelo-negocio/utils/financial-projection'
@@ -104,6 +105,8 @@ export async function getModeloNegocioFullDataAction(
     conclusionesRes,
     clientesCanalesRes,
     fodaRes,
+    canvasRes,
+    bloquesCanvasRes,
     propuestaValorRes,
     fuentesIngresoRes,
     recursosActividadesRes,
@@ -121,6 +124,8 @@ export async function getModeloNegocioFullDataAction(
     fetchSafe(() => modeloNegocioService.getConclusiones(id, token)),
     fetchSafe(() => modeloNegocioService.getClientesCanales(id, token)),
     fetchSafe(() => modeloNegocioService.getFoda(id, token)),
+    fetchSafe(() => modeloNegocioService.getCanvas(id, token)),
+    fetchSafe(() => simeCatalogService.getBloqueCanvas(token)),
     fetchSafe(() => modeloNegocioService.getPropuestaValor(id, token)),
     fetchSafe(() => modeloNegocioService.getFuentesIngreso(id, token)),
     fetchSafe(() => modeloNegocioService.getRecursosActividades(id, token)),
@@ -170,11 +175,25 @@ export async function getModeloNegocioFullDataAction(
       : null
 
   // Map Canvas array to object
+  const bloqueMetaById = new Map(
+    (bloquesCanvasRes?.data ?? []).map((b) => [b.id, b])
+  )
+  const canvasBloques = (canvasRes?.data ?? []).map((item) => {
+    const meta = bloqueMetaById.get(item.id_bloque)
+    return {
+      id_bloque: item.id_bloque,
+      codigo: meta?.codigo ?? '',
+      titulo: meta?.descripcion ?? `Bloque ${item.id_bloque}`,
+      contenido: item.contenido,
+    }
+  })
+
   const canvas = clientesCanalesRes?.data
     ? {
         segmentos: clientesCanalesRes.data.segmentos ?? '',
         canales: clientesCanalesRes.data.canales ?? '',
         relacion_clientes: clientesCanalesRes.data.relacion ?? '',
+        ...(canvasBloques.length > 0 ? { bloques: canvasBloques } : {}),
       }
     : null
 
@@ -279,6 +298,7 @@ export async function getModeloNegocioFullDataAction(
       ? {
           antecedentes: contextoRes.data.antecedentes,
           justificacion: contextoRes.data.justificacion,
+          impacto: contextoRes.data.impacto ?? '',
           objetivo_general: contextoRes.data.objetivo_general,
         }
       : null,
@@ -292,6 +312,7 @@ export async function getModeloNegocioFullDataAction(
         producto: p.nombre,
         descripcion: p.codigo_producto ?? '',
         precio: 0,
+        imagen: p.imagen ?? null,
       })) ?? null,
     fuenteIngreso: fuentesIngreso[0]?.fuente_ingreso ?? null,
     portafolioProductos:
