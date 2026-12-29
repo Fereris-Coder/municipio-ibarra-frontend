@@ -256,18 +256,30 @@ async function saveIngresos(
     await modeloNegocioService.deleteFuenteIngreso(f.id, token).catch(() => {})
   }
 
-  // Create fuente de ingreso
+  // Create fuente de ingreso (también si hay productos registrados aunque el texto principal esté vacío)
   let idFuente = 0
-  if (formData.ingresos.ingresosTexto.trim()) {
+  const hasProductos = formData.ingresos.productos.some((p) =>
+    p.producto.trim()
+  )
+  const fuenteTexto =
+    formData.ingresos.ingresosTexto.trim() ||
+    (hasProductos ? 'Venta de productos y servicios' : '')
+
+  if (fuenteTexto) {
     const result = await modeloNegocioService.createFuenteIngreso(
       modeloId,
       {
-        fuente_ingreso: formData.ingresos.ingresosTexto,
+        fuente_ingreso: fuenteTexto,
         monto_estimado: null,
       },
       token
     )
-    idFuente = result?.fuente_ingreso?.id ?? 0
+    idFuente = result?.data?.id ?? result?.fuente_ingreso?.id ?? 0
+    if (!idFuente) {
+      throw new Error(
+        'No se recibió el identificador de la fuente de ingreso desde el servidor.'
+      )
+    }
   }
 
   // Create portafolio products
@@ -277,9 +289,9 @@ async function saveIngresos(
       await modeloNegocioService.createPortafolioProducto(
         idFuente,
         {
-          codigo_producto: prod.producto,
+          codigo_producto: prod.producto.trim(),
           orden: i + 1,
-          precio: prod.precio,
+          precio: Number(prod.precio) || 0,
           peso: Math.round(Number(prod.peso) || 0),
         },
         token
@@ -454,12 +466,12 @@ async function saveCostos(
   await modeloNegocioService.saveProyeccionSupuestos(
     modeloId,
     {
-      precio: proj.precio,
-      costos_fijos: costosFijosFinal,
-      crecimiento: proj.growth,
-      start_units: proj.startUnits,
-      var_ratio: proj.costoVariableUnitario,
-      margen: proj.margen,
+      precio: Number(proj.precio) || 0,
+      costos_fijos: Number(costosFijosFinal) || 0,
+      crecimiento: Number(proj.growth) || 0,
+      start_units: Number(proj.startUnits) || 0,
+      var_ratio: Number(proj.costoVariableUnitario) || 0,
+      margen: Number(proj.margen) || 0,
       aumento_anual_cfijos: Math.max(
         0,
         Number(proj.annualFixedCostIncrease) || 0
@@ -564,28 +576,44 @@ export async function saveStepAction(
 
   const token = session.token
 
-  // Simple upsert steps (1:1 tables) — run first so collection handlers can use the result
-  const stepConfig = SIMPLE_STEP_API_MAP[stepKey]
-  let stepResult: StepResult | null = null
-  if (stepConfig) {
-    const dataToSave = stepConfig.extractKey(formData)
-    if (dataToSave !== null) {
-      stepResult = (await stepConfig.save(
-        modeloId,
-        dataToSave,
-        token
-      )) as StepResult
+  try {
+    // Simple upsert steps (1:1 tables) — run first so collection handlers can use the result
+    const stepConfig = SIMPLE_STEP_API_MAP[stepKey]
+    let stepResult: StepResult | null = null
+    if (stepConfig) {
+      const dataToSave = stepConfig.extractKey(formData)
+      if (dataToSave !== null) {
+        stepResult = (await stepConfig.save(
+          modeloId,
+          dataToSave,
+          token
+        )) as StepResult
+      }
     }
-  }
 
-  // Collection-based steps (1:many tables) — delete all + recreate
-  const collectionHandler = COLLECTION_STEP_HANDLERS[stepKey]
-  if (collectionHandler) {
-    await collectionHandler(modeloId, formData, token, stepResult)
-  }
+    // Collection-based steps (1:many tables) — delete all + recreate
+    const collectionHandler = COLLECTION_STEP_HANDLERS[stepKey]
+    if (collectionHandler) {
+      await collectionHandler(modeloId, formData, token, stepResult)
+    }
 
-  if (!collectionHandler && !stepConfig) {
-    throw new Error(`Paso desconocido: ${stepKey}`)
+    if (!collectionHandler && !stepConfig) {
+      return { ok: false, msg: `Paso desconocido: ${stepKey}` }
+    }
+  } catch (error) {
+    const rawMessage =
+      error instanceof Error && error.message
+        ? error.message
+        : typeof error === 'object' &&
+            error !== null &&
+            'msg' in error &&
+            typeof (error as { msg?: unknown }).msg === 'string'
+          ? (error as { msg: string }).msg
+          : 'Error desconocido al guardar en el servidor'
+    return {
+      ok: false,
+      msg: `No se pudo guardar "${stepKey}": ${rawMessage}`,
+    }
   }
 
   // Mark progress for steps that map to a DB progress row
